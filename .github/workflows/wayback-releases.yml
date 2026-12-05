@@ -30,6 +30,14 @@ on:
         description: 'Recreate releases that already exist'
         type: boolean
         default: false
+      shard:
+        description: 'Shard index (for parallel lanes)'
+        required: false
+        default: '0'
+      shards:
+        description: 'Number of parallel shards'
+        required: false
+        default: '1'
       dry_run:
         description: 'Resolve and download, but create nothing'
         type: boolean
@@ -39,7 +47,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: wayback-restore
+  group: wayback-restore-${{ inputs.shard }}
   cancel-in-progress: false
 
 jobs:
@@ -73,6 +81,8 @@ jobs:
           ORDER: ${{ inputs.order }}
           ONLY_ARCHIVED: ${{ inputs.only_archived }}
           FORCE: ${{ inputs.force }}
+          SHARD: ${{ inputs.shard }}
+          SHARDS: ${{ inputs.shards }}
           DRY_RUN: ${{ inputs.dry_run }}
           WAYBACK_DELAY: '800'
         run: node scripts/wayback-restore.mjs

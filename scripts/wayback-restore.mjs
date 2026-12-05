@@ -112,6 +112,10 @@ function selectedTags () {
     tags = tags.filter(t => wanted.has(t.tag));
   }
   if (ORDER === 'newest') tags.reverse();
+
+  const shards = Number(process.env.SHARDS || 1);
+  const shard = Number(process.env.SHARD || 0);
+  if (shards > 1) tags = tags.filter((_, i) => i % shards === shard);
   return tags;
 }
 
