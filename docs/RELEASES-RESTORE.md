@@ -40,6 +40,18 @@
 - 两处记录是 2024 年的 S3 链接，Wayback 只存了跳转、没存对象，无法取回；脚本已跳过。
 - 2026-10-05 之后的 tag 在镜像里存在但上游 Releases 早已停更，这些 Release 只有提交记录，没有原始说明。
 
+## 校验
+
+`scripts/verify-assets.mjs`（由 `.github/workflows/verify-attachments.yml` 每周一跑一次，也可手动触发）
+会重新读取每个版本的归档附件清单，把 GitHub 记录的附件哈希与原件哈希对比：
+
+- `match`：一致。
+- `mismatch`：不一致——脚本以非零退出码失败，CI 会亮红灯。
+- `no-reference` / `reference-without-digest`：原页面没抓到清单或清单里没有哈希，无法核对，单独列出。
+
+发现不一致时用 `node scripts/detach-asset.mjs <tag> <file>` 摘掉附件并把说明改回「附件已丢失」，
+再用 `FORCE=true` 重跑对应 tag。
+
 ## 想补档？
 
 1. 手上有旧版本安装包：欢迎提 issue 或直接给对应 Release 补附件，SHA-256 见各 Release 正文。
