@@ -52,6 +52,14 @@
 发现不一致时用 `node scripts/detach-asset.mjs <tag> <file>` 摘掉附件并把说明改回「附件已丢失」，
 再用 `FORCE=true` 重跑对应 tag。
 
+## 仓库设置上的调整
+
+- `Auto Release Docker`、`Trigger Docker Publish on Release` 两个工作流被停用：它们靠镜像仓库的凭据发布容器，
+  本存档没有这些凭据，每次发版都会失败并刷一屏红灯。需要时在 Actions 页面手动启用并补上 secrets 即可。
+- 其余原仓库的 CI（`Build NapCat Artifacts`、`Build PR`、`Release Publish`、`Release Tag`、`Release Downstream`）
+  原样保留，`main` 上的构建是通的。
+- 恢复与校验用的两个工作流是新增的：`wayback-restore`（按 tag 重建 Release）与 `verify-attachments`（核对哈希）。
+
 ## 想补档？
 
 1. 手上有旧版本安装包：欢迎提 issue 或直接给对应 Release 补附件，SHA-256 见各 Release 正文。
