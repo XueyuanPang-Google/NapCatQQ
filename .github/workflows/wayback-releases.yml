@@ -1,0 +1,80 @@
+name: wayback-restore
+
+# Rebuilds the Releases that the upstream repository deleted, tag by tag, from
+# Internet Archive snapshots (plus a few community forks for recent builds).
+#
+# Manual, resumable, and deliberately not triggered by pushes: every run walks
+# the tag list oldest-first and skips releases that already exist.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Space/comma separated tags, or "all"'
+        required: false
+        default: all
+      limit:
+        description: 'Maximum number of releases to build in this run'
+        required: false
+        default: '20'
+      order:
+        description: 'Tag order'
+        type: choice
+        options: [oldest, newest]
+        default: oldest
+      only_archived:
+        description: 'Skip tags that have no Wayback coverage at all'
+        type: boolean
+        default: false
+      force:
+        description: 'Recreate releases that already exist'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Resolve and download, but create nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wayback-restore
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout full history and tags
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Restore releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAGS: ${{ inputs.tags }}
+          LIMIT: ${{ inputs.limit }}
+          ORDER: ${{ inputs.order }}
+          ONLY_ARCHIVED: ${{ inputs.only_archived }}
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          WAYBACK_DELAY: '800'
+        run: node scripts/wayback-restore.mjs
+
+      - name: Upload run report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wayback-restore-result
+          path: wayback-restore-result.json
+          if-no-files-found: ignore
+          retention-days: 14

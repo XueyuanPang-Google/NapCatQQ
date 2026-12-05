@@ -1,0 +1,14 @@
+[
+  {
+    "tag": "v4.8.105",
+    "status": "dry-run",
+    "restored": 3,
+    "lost": 0
+  },
+  {
+    "tag": "v4.8.120",
+    "status": "dry-run",
+    "restored": 1,
+    "lost": 0
+  }
+]
