@@ -49,12 +49,14 @@ async function paginate (path, per = 100) {
 
 const releases = (await paginate(`/repos/${REPO}/releases`)).filter(r => r.assets.length > 0);
 const findings = [];
+let archivedHits = 0;
 
 for (const release of releases) {
   const tag = release.tag_name;
   let archived = [];
   const records = await cdx(`https://github.com/NapNeko/NapCatQQ/releases/expanded_assets/${tag}`);
   if (records.length) {
+    archivedHits++;
     const res = await fetchWithRetry(playback(records[0].timestamp, records[0].original));
     await sleep(WAYBACK_DELAY);
     if (res.status === 200) archived = parseAssets(res.body);
@@ -72,6 +74,12 @@ for (const release of releases) {
 }
 
 const counts = findings.reduce((acc, f) => { acc[f.verdict] = (acc[f.verdict] || 0) + 1; return acc; }, {});
+// No archived page answered at all: that is an outage, not a clean bill of health.
+if (releases.length > 0 && archivedHits === 0) {
+  console.error('::error::Wayback returned no snapshots for any release — cannot verify, treating as failure');
+  process.exitCode = 3;
+  if (!JSON_OUT) process.exit(3);
+}
 if (JSON_OUT) {
   console.log(JSON.stringify({ generated: new Date().toISOString(), counts, findings }, null, 2));
 } else {
