@@ -595,9 +595,11 @@ function buildNotes ({ tag, sha, title, bodyHtml, assets, restored, lost, archiv
       const hit = restored.find(r => r.name === a.name);
       const state = !ok
         ? '❌ 附件已丢失'
-        : (a.inferred || !a.sha256
-            ? '⚠️ 已恢复（按抓取时间推断归属）'
-            : (hit.sha256 === a.sha256 ? '✅ 已恢复（校验一致）' : '⚠️ 已恢复（哈希与原件不符）'));
+        : (hit.source
+            ? '✅ 已从社区存档恢复'
+            : (a.inferred || !a.sha256
+                ? '⚠️ 已恢复（按抓取时间推断归属）'
+                : (hit.sha256 === a.sha256 ? '✅ 已恢复（校验一致）' : '⚠️ 已恢复（哈希与原件不符）')));
       lines.push(`| \`${a.name}\` | ${a.size || '?'} | ${a.sha256 ? '`' + a.sha256 + '`' : 'n/a'} | ${state} |`);
     }
     if (lodossSummary(lost)) lines.push('', `> 缺失 ${lost.length} 个附件：Internet Archive 与社区存档均未保留，可凭上表哈希校验自行补档。`);
