@@ -123,7 +123,7 @@ function selectedTags () {
  * curl-backed GET. Wayback's CDX endpoint regularly answers undici with 503
  * while curl on the same host is fine, so every hop goes through curl.
  */
-async function fetchWithRetry (url, { tries = 7, binary = false, timeout = 180 } = {}) {
+async function fetchWithRetry (url, { tries = 4, binary = false, timeout = 180 } = {}) {
   let lastErr;
   for (let i = 0; i < tries; i++) {
     const file = join(tmpdir(), `napcat-fetch-${process.pid}-${Date.now()}-${i}`);
@@ -148,7 +148,7 @@ async function fetchWithRetry (url, { tries = 7, binary = false, timeout = 180 }
       rmSync(file, { force: true });
       lastErr = err;
     }
-    const backoff = 4000 * 2 ** i + Math.floor(Math.random() * 2000);
+    const backoff = Math.min(4000 * 2 ** i, 30000) + Math.floor(Math.random() * 2000);
     log(`  retry ${i + 1}/${tries} in ${backoff}ms (${lastErr.message})`);
     await sleep(backoff);
   }
@@ -215,10 +215,12 @@ function parseReleasePage (html) {
   let body = '';
   if (startMarker > -1) {
     const from = html.indexOf('>', startMarker) + 1;
-    const end = html.indexOf('class="Box-footer"', from);
-    body = html.slice(from, end > -1 ? end : undefined);
-    // drop the trailing wrapper divs that belonged to the page, not to the body
-    body = body.replace(/(\s*<\/div>){1,3}\s*$/, '');
+    const footerOffset = html.slice(from).search(/<div[^>]*class="Box-footer"/);
+    body = html.slice(from, footerOffset > -1 ? from + footerOffset : undefined);
+    body = body
+      .replace(/^<h1[^>]*>[\s\S]*?<\/h1>/, '') // title is already the release name
+      .replace(/\s*<\/div>\s*$/, '') // wrapper divs that belong to the page
+      .replace(/(?:\s*<\/div>)+\s*$/, '');
   }
   return {
     title: titleMatch ? decodeEntities(titleMatch[1]).trim() : '',
@@ -510,15 +512,33 @@ async function restoreTag (tag, workDir) {
     return { tag, status: 'dry-run', restored: restored.length, lost: lost.length };
   }
 
-  const args = ['release', 'create', tag, '--repo', REPO, '--title', releaseTitle, '--notes-file', join(workDir, 'notes.md'), '--verify-tag'];
-  if (prerelease) args.push('--prerelease');
-  if (restored.length) args.push(...restored.map(a => a.file));
-  try {
-    await gh(args);
-  } catch (err) {
-    const localTags = git(['tag', '--list', tag]);
-    log(`  local tag lookup: ${localTags || '(missing)'}`);
-    throw err;
+  /** Create the release over REST so API error bodies stay visible. */
+  async function createRelease () {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${GH_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+        'User-Agent': 'napcat-archive-restorer',
+      },
+      body: JSON.stringify({
+        tag_name: tag,
+        target_commitish: sha,
+        name: releaseTitle,
+        body: notes,
+        prerelease,
+        draft: false,
+      }),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`release create HTTP ${res.status}: ${text.slice(0, 400)}`);
+  }
+
+  await createRelease();
+  if (restored.length) {
+    await gh(['release', 'upload', tag, ...restored.map(a => a.file), '--repo', REPO, '--clobber']);
   }
   log(`::notice::created release ${tag} (${restored.length} assets restored, ${lost.length} lost)`);
   return { tag, status: 'created', restored: restored.length, lost: lost.length };
