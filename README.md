@@ -15,7 +15,7 @@ _Modern protocol-side framework implemented based on NTQQ._
 >
 > 原仓库 [NapNeko/NapCatQQ](https://github.com/NapNeko/NapCatQQ) 已于 2026-11 停止维护：代码、分支、标签与全部 Release 被一并清空，只剩一句「到这里告一段落」。
 >
-> 本仓库是社区复活存档：从 GitCode 镜像恢复了完整 git 历史与 760 个 tag，并逐条从 Wayback Machine 与社区存档重建 Release 产物。760 个版本已全部重建，其中 11 个版本、26 个安装包（约 2.2 GiB）找回了本体并逐个校验 SHA-256，其余版本保留产物清单与原始哈希、标注「附件已丢失」。恢复方法与来源见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
+> 本仓库是社区复活存档：从 GitCode 镜像恢复了完整 git 历史与 760 个 tag，并逐条从 Wayback Machine 与社区存档重建 Release 产物。760 个版本已全部重建，其中 8 个版本、21 个安装包（约 2.2 GiB）找回了本体并逐个比对 SHA-256，其余版本保留产物清单与原始哈希、标注「附件已丢失」。恢复方法与来源见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
 >
 > 本项目版权归原作者所有，本仓库只做存档与可用性修复。
 
