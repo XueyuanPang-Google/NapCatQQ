@@ -1,8 +1,8 @@
 [
   {
-    "tag": "v4.18.38",
-    "status": "created",
+    "tag": "v2.4.4",
+    "status": "dry-run",
     "restored": 0,
-    "lost": 4
+    "lost": 2
   }
 ]

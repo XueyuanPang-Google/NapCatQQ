@@ -240,12 +240,13 @@ function parseAssets (html) {
   for (const m of html.matchAll(/href="[^"]*\/releases\/download\/[^/]+\/([^"]+)"/g)) {
     const name = decodeURIComponent(m[1]);
     if (seen.has(name)) continue;
-    const window = html.slice(m.index, m.index + 4000);
+    // sha256 digests only appear on pages rendered after 2025; older snapshots
+    // still name the files and their sizes, which is all we can record there
+    const window = html.slice(m.index, m.index + 1500);
     const sha = window.match(/sha256:([a-f0-9]{64})/);
-    if (!sha) continue;
     const size = window.match(/([\d.]+\s*(?:Bytes|KB|MB|GB))/i);
     seen.add(name);
-    assets.push({ name, sha256: sha[1], size: size ? size[1] : '', url: null, source: null });
+    assets.push({ name, sha256: sha ? sha[1] : '', size: size ? size[1] : '', url: null, source: null });
   }
   return assets;
 }
