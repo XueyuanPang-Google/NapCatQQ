@@ -513,7 +513,13 @@ async function restoreTag (tag, workDir) {
   const args = ['release', 'create', tag, '--repo', REPO, '--title', releaseTitle, '--notes-file', join(workDir, 'notes.md'), '--verify-tag'];
   if (prerelease) args.push('--prerelease');
   if (restored.length) args.push(...restored.map(a => a.file));
-  await gh(args);
+  try {
+    await gh(args);
+  } catch (err) {
+    const localTags = git(['tag', '--list', tag]);
+    log(`  local tag lookup: ${localTags || '(missing)'}`);
+    throw err;
+  }
   log(`::notice::created release ${tag} (${restored.length} assets restored, ${lost.length} lost)`);
   return { tag, status: 'created', restored: restored.length, lost: lost.length };
 }
@@ -596,4 +602,4 @@ async function main () {
   if (counts.failed && counts.failed > 0) process.exitCode = 0; // resumable, partial failures are expected
 }
 
-main().catch(err => { fail(err.stack || err.message); });
+main().catch(err => { fail((err.stack || err.message || String(err))); });
