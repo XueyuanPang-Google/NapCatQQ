@@ -334,7 +334,8 @@ async function resolveAssetCapture (tag, name, stampHints = [], dest = null) {
 
   const target = `https://github.com/${SOURCE_OWNER}/releases/download/${tag}/${name}`;
   const records = (await cdx(target, { onlyOk: false }))
-    .filter(r => r.statuscode === '200' || r.statuscode === '302');
+    // "-" is a revisit record: the bytes live in the record it points back to
+    .filter(r => r.statuscode === '200' || r.statuscode === '302' || r.statuscode === '-');
   for (const rec of records) {
     if (await downloadTo(playback(rec.timestamp, rec.original), dest, name)) return true;
   }
@@ -600,6 +601,11 @@ async function main () {
   for (const { tag } of tags) {
     if (created >= LIMIT) break;
     if (existing.has(tag) && !FORCE) { results.push({ tag, status: 'exists' }); continue; }
+    if (existing.has(tag) && FORCE && !DRY_RUN) {
+      await gh(['release', 'delete', tag, '--repo', REPO, '--yes']).catch(() => {});
+      existing.delete(tag);
+      await sleep(600);
+    }
     const workDir = join(workRoot, tag.replace(/[^\w.-]/g, '_'));
     log(`\n=== ${tag} ===`);
     try {
