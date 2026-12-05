@@ -78,12 +78,17 @@ function git (args) {
 
 async function gh (args, { binary = false } = {}) {
   const env = { ...process.env, GH_TOKEN, GIT_TERMINAL_PROMPT: '0' };
-  return execFileSync('gh', args, {
-    encoding: binary ? 'buffer' : 'utf8',
-    env,
-    maxBuffer: 512 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  try {
+    return execFileSync('gh', args, {
+      encoding: binary ? 'buffer' : 'utf8',
+      env,
+      maxBuffer: 512 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    const stderr = (err.stderr || '').toString().trim().split('\n').slice(0, 4).join(' | ');
+    throw new Error(`${err.message}${stderr ? ` :: ${stderr}` : ''}`);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -118,7 +123,7 @@ function selectedTags () {
  * curl-backed GET. Wayback's CDX endpoint regularly answers undici with 503
  * while curl on the same host is fine, so every hop goes through curl.
  */
-async function fetchWithRetry (url, { tries = 5, binary = false, timeout = 180 } = {}) {
+async function fetchWithRetry (url, { tries = 7, binary = false, timeout = 180 } = {}) {
   let lastErr;
   for (let i = 0; i < tries; i++) {
     const file = join(tmpdir(), `napcat-fetch-${process.pid}-${Date.now()}-${i}`);
@@ -165,7 +170,10 @@ async function cdx (target, { onlyOk = true, prefix = false, collapse = false, f
     q.set('limit', '-300');
   }
   if (collapse) q.set('collapse', 'urlkey');
-  const res = await fetchWithRetry(`${WAYBACK}/cdx/search/cdx?${q}`);
+  const res = await fetchWithRetry(`${WAYBACK}/cdx/search/cdx?${q}`).catch(err => {
+    log(`::warning::cdx ${target} failed: ${err.message.split('\n')[0]}`);
+    return { status: 0, body: '' };
+  });
   await sleep(WAYBACK_DELAY);
   if (res.status !== 200) return [];
   try {
