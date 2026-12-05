@@ -546,15 +546,41 @@ async function restoreTag (tag, workDir) {
   return { tag, status: 'created', restored: restored.length, lost: lost.length };
 }
 
+function prevTagOf (sha) {
+  try {
+    return git(['describe', '--tags', '--abbrev=0', `${sha}^`]);
+  } catch {
+    return '';
+  }
+}
+
+function commitHighlights (sha, prev) {
+  try {
+    const range = prev ? `${prev}..${sha}` : `${sha}~3..${sha}`;
+    return git(['log', '--no-merges', '--format=%s', '-6', range]).split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 function buildNotes ({ tag, sha, title, bodyHtml, assets, restored, lost, archivedAssets, hasPage }) {
   const lines = [];
   const commitDate = git(['log', '-1', '--format=%ad', '--date=short', sha]);
   const commitSubject = git(['log', '-1', '--format=%s', sha]);
+  const prevTag = prevTagOf(sha);
 
   if (bodyHtml) lines.push(bodyHtml, '');
   else {
-    lines.push(`> ⚠️ 该版本的原始 Release 说明未被 Internet Archive 收录，以下内容由 git 历史重建。`, '');
-    lines.push(`- 提交：\`${sha}\``, `- 日期：${commitDate}`, `- 说明：${commitSubject}`, '');
+    lines.push('> ⚠️ 该版本的原始 Release 说明未被 Internet Archive 收录，以下内容由 git 历史重建。', '');
+    lines.push(`- 提交：\`${sha}\``, `- 日期：${commitDate}`);
+    const highlights = commitHighlights(sha, prevTag);
+    if (highlights.length) {
+      lines.push('', prevTag ? `- 自 ${prevTag} 以来的改动：` : '- 近期改动：', ...highlights.map(s => `  - ${s}`));
+    } else {
+      lines.push(`- 说明：${commitSubject}`);
+    }
+    if (prevTag) lines.push('', `- 完整变更：https://github.com/${REPO}/compare/${prevTag}...${tag}`);
+    lines.push('');
   }
 
   if (assets.length) {
