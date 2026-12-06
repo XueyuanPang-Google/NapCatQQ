@@ -1,6 +1,6 @@
 name: docker-base
 
-# Builds the base image (Ubuntu + Xvfb + QQ runtime deps) that the upsteam image
+# Builds the base image (Ubuntu + Xvfb + QQ runtime deps) that the upstream image
 # used to pull from `mlikiowa/napcat-docker:base` — that registry image is gone,
 # so it is rebuilt here from the recovered base/Dockerfile.
 
@@ -15,15 +15,16 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/napcat-docker
-
 jobs:
   base:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
+
+      - name: Compute the image name
+        # GHCR requires a lowercase repository path; the owner may not be.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/napcat-docker" >> "$GITHUB_ENV"
 
       - uses: docker/setup-qemu-action@v3
 

@@ -15,15 +15,16 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/napcat-docker
-
 jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
+
+      - name: Compute the image name
+        # GHCR requires a lowercase repository path; the owner may not be.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/napcat-docker" >> "$GITHUB_ENV"
 
       - name: Resolve the NapCat version
         id: release
@@ -75,6 +76,9 @@ jobs:
             org.opencontainers.image.description=NapCat ${{ steps.release.outputs.tag }}, rebuilt from the deleted NapCat-Docker repository
 
       - name: Smoke test the freshly built image
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
-          docker run --rm --entrypoint bash "$IMAGE:${{ steps.release.outputs.tag }}" -lc 'ls /app/templates && ls /opt/QQ/resources/app/loadNapCat.js' || true
+          docker run --rm --entrypoint bash "$IMAGE:$TAG" -lc \
+            'test -f /opt/QQ/resources/app/loadNapCat.js && ls /app/templates | wc -l'
