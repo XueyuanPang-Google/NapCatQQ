@@ -41,5 +41,5 @@ RUN apt-get update && apt-get install -y \
 # original Dockerfile now 404s, so the runtime is taken out of the archived
 # image tarball instead (identical build, and immune to CDN rotation).
 ARG TARGETARCH
-COPY QQ-${TARGETARCH}/ /opt/QQ/
+COPY QQ-${TARGETARCH}/QQ/ /opt/QQ/
 RUN chmod +x /opt/QQ/qq && ln -sf /opt/QQ/qq /usr/bin/qq

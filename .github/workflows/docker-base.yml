@@ -52,9 +52,6 @@ jobs:
             mkdir -p "$ctx/QQ-$arch"
             docker cp "qq-$arch:/opt/QQ" "$ctx/QQ-$arch/QQ"
             docker rm "qq-$arch" > /dev/null
-            # docker cp names the directory after the source path
-            mv "$ctx/QQ-$arch/QQ" "$ctx/QQ-$arch/tmpQQ"
-            mv "$ctx/QQ-$arch/tmpQQ" "$ctx/QQ-$arch/QQ"
             ls "$ctx/QQ-$arch/QQ" | head -5
             docker rmi "$image" > /dev/null 2>&1 || true
           done
