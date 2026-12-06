@@ -54,15 +54,12 @@ docker images | grep -i napcat
 
 ### 自建镜像（GHCR，按原始步骤重建）
 
-原镜像的构建仓库也没了，但它的完整构建文件从存活分叉 `j-dank/NapCat-Docker` 拿了回来，
-放在 [docker/napcat-docker](./docker/napcat-docker)，并配好了两个工作流。已发布：
+原镜像的构建仓库也没了，但它的完整文件从存活分叉 `j-dank/NapCat-Docker` 拿了回来，
+并且**恢复成了独立仓库**——和原版一样，镜像仓库与主仓库分开：
 
-```bash
-docker pull ghcr.io/xueyuanpang-google/napcat-docker:v4.18.42   # 也可用 :latest
-```
-
-- `docker-base`：自建 base（Ubuntu 22.04 + Xvfb 等依赖 + 从归档镜像里取出的 Linux QQ）
-- `docker-image`：指定任意 release tag，下载该版本 `NapCat.Shell.zip`，构建 amd64+arm64 并推送
+- 仓库：**https://github.com/XueyuanPang-Google/NapCat-Docker**
+  （原始 `Dockerfile` / `base/Dockerfile` / `entrypoint.sh` / `templates/` / `compose/` 全在里面）
+- 镜像：`docker pull ghcr.io/xueyuanpang-google/napcat:v4.18.42`（也可 `:latest`）
 
 > 这是"按原始步骤重建的同款镜像"，不是原镜像本体；原镜像本体只有上面那些 tar。
 > 腾讯的 linuxqq 下载链接已全部 404，所以 QQ 运行时改为从归档镜像中提取（同一版本，且不再依赖 CDN）。
