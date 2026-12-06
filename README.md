@@ -28,24 +28,29 @@ _Modern protocol-side framework implemented based on NTQQ._
 
 ## Docker 镜像（存档）
 
-官方的 `ghcr.io/napneko/napcat` 是另外两个仓库（`NapNeko/NapCat-Docker`、`NapNeko/NapCat-Framework-Docker`）构建推送的，上游清空时一起没了：Registry 已 403，Docker Hub 上也没有副本。好在发版时镜像被导出成 `napcat-docker-<版本>-<架构>.tar` 放进了 Release，本仓库把能找到的全部收回：
+官方镜像既不在 GHCR 也不在 Docker Hub 了：`ghcr.io/napneko/napcat` 返回 403，Docker Hub 上
+`mlikiowa/napcat-docker`、`napneko/napcat` 等均为 404（2026-12-06 实测）。它们原本由两个已被删除的仓库
+`NapNeko/NapCat-Docker`、`NapNeko/NapCat-Framework-Docker` 构建推送，仓库一没，镜像也随之消失。
+
+唯一幸存的是发版时导出成 tar 的镜像（镜像内 RepoTag 为 `mlikiowa/napcat-docker:<版本>`），本仓库已收回：
 
 | 版本 | amd64 | arm64 |
 |:-|:-|:-|
-| v4.18.42 | ✅ | ✅ |
+| v4.18.42（最后一版） | ✅ | ✅ |
 | v4.18.19 | ✅ | ✅ |
 | v4.17.23 | ✅（fallback v4.17.22） | — |
 | v4.15.0 | ✅ | ✅ |
 
-每个 `.tar` 旁边都附了原发布里的 `.sha256`，导入前先核对，再 `docker load`：
+每个 `.tar` 旁都附了原发布的 `.sha256`，先校验再导入：
 
 ```bash
 sha256sum -c napcat-docker-v4.18.42-amd64.tar.sha256   # 校验
-docker load -i napcat-docker-v4.18.42-amd64.tar        # 导入
-docker images | grep -i napcat                         # 看镜像名
+docker load -i napcat-docker-v4.18.42-amd64.tar        # 导入 → mlikiowa/napcat-docker:v4.18.42
+docker images | grep -i napcat
 ```
 
-镜像里已带好运行环境，启动方式与原版一致（挂载 `./napcat/config`、映射 WebUI 与 OneBot 端口即可）。没被任何存档保留下来的版本（绝大多数）**没有**镜像可用——Registry 里的旧 tag 已经跟着仓库一起被删了。
+镜像内已带运行环境，启动方式与原版一致（挂载 `./napcat/config`、映射 WebUI 与 OneBot 端口）。
+**其余版本没有镜像可用**——Registry 里的旧 tag 已随上游一起删除，只能靠这些 tar 保底。
 
 ## New Framework?
 

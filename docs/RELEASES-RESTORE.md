@@ -27,10 +27,10 @@
 
 ## 恢复结果（2026-12-05）
 
-- **760 / 760** 个 tag 全部重建了 Release，无一遗漏，`latest` 指向最后一版 `v4.18.41`。
+- **761 / 761** 个 tag 全部重建了 Release，无一遗漏，`latest` 指向最后一版 `v4.18.42`。
 - **58** 个版本用回了 Internet Archive 保存的原始 Release 说明；其余由 git 历史重建，并在正文首行标注。
-- **8** 个版本找回了安装包，共 **21 个文件、约 2.2 GiB**，每个文件都与原件 SHA-256 比对过：
-  v1.6.4、v4.8.93、v4.8.103、v4.8.104、v4.8.120、v4.15.0、v4.17.23、v4.18.19。
+- **9** 个版本找回了安装包，共 **36 个文件、约 4.6 GiB**（含 Docker 镜像 tar），每个文件都与原件 SHA-256 比对过：
+  v1.6.4、v4.8.93、v4.8.103、v4.8.104、v4.8.120、v4.15.0、v4.17.23、v4.18.19、v4.18.42。
 - 其余版本的正文保留了完整产物清单与原始 SHA-256，只是附件本身已无人留存，标为「附件已丢失」。
 
 ## 已知局限
@@ -68,6 +68,25 @@
 - 其余原仓库的 CI（`Build NapCat Artifacts`、`Build PR`、`Release Publish`、`Release Tag`、`Release Downstream`）
   原样保留，`main` 上的构建是通的。
 - 恢复与校验用的两个工作流是新增的：`wayback-restore`（按 tag 重建 Release）与 `verify-attachments`（核对哈希）。
+
+## Docker 镜像
+
+镜像本身不在这个仓库里——上游由 `NapNeko/NapCat-Docker`、`NapNeko/NapCat-Framework-Docker` 两个独立仓库
+构建并推到 `mlikiowa/napcat-docker` 与 `ghcr.io/napneko/napcat`，两个仓库随主仓库一起被删，Registry 里的
+镜像也一并消失（2026-12-06 实测：GHCR 403，Docker Hub 各候选均 404）。
+
+幸存的是发版时导出并挂到 Release 的 `napcat-docker-<版本>-<架构>.tar`（OCI 布局，RepoTag 为
+`mlikiowa/napcat-docker:<版本>`）。已收回的版本：
+
+| 版本 | 架构 | 大小 | 校验 |
+|:-|:-|:-|:-|
+| v4.18.42 | amd64 / arm64 | 583 / 569 MB | `.sha256` 一致 |
+| v4.18.19 | amd64 / arm64 | 569 / 555 MB | `.sha256` 一致 |
+| v4.17.23 | amd64（fallback v4.17.22） | 720 MB | `.sha256` 一致 |
+| v4.15.0 | amd64 / arm64 | 578 / 563 MB | `.sha256` 一致 |
+
+恢复时不是"照抄"：`scripts/attach-mirror-asset.mjs` 会读镜像站同版本的 `<文件>.sha256` 边车文件，
+只有文件哈希与边车内容完全相等才会上传，所以每个 tar 都能证明是原发布的那一份。
 
 ## 想补档？
 

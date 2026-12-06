@@ -1,10 +1,10 @@
 # Release restoration audit
 
-- generated: 2026-12-06T09:15:11.245Z
-- tags: 760
-- releases: 760
+- generated: 2026-12-06T10:01:11.763Z
+- tags: 761
+- releases: 761
 - tags without a release: 0
-- releases with restored assets: 8 (21 files, 2202.3 MiB)
+- releases with restored assets: 9 (36 files, 4670.4 MiB)
 - releases using archived original notes: 58
 - releases with an inferred asset attribution: 2
 
@@ -12,9 +12,10 @@
 
 | Release | Files | Size |
 |:-|:-|:-|
-| v4.18.19 | `NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 169.8 MiB |
-| v4.17.23 | `napcat-docker-v4.17.23-fallback-v4.17.22-amd64.tar`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 720.1 MiB |
-| v4.15.0 | `napcat-docker-v4.15.0-amd64.tar`<br>`napcat-docker-v4.15.0-arm64.tar`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 1249.1 MiB |
+| v4.18.42 | `napcat-docker-v4.18.42-amd64.tar`<br>`napcat-docker-v4.18.42-amd64.tar.sha256`<br>`napcat-docker-v4.18.42-arm64.tar`<br>`napcat-docker-v4.18.42-arm64.tar.sha256`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 1342.5 MiB |
+| v4.18.19 | `napcat-docker-v4.18.19-amd64.tar`<br>`napcat-docker-v4.18.19-amd64.tar.sha256`<br>`napcat-docker-v4.18.19-arm64.tar`<br>`napcat-docker-v4.18.19-arm64.tar.sha256`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 1295.4 MiB |
+| v4.17.23 | `napcat-docker-v4.17.23-fallback-v4.17.22-amd64.tar`<br>`napcat-docker-v4.17.23-fallback-v4.17.22-amd64.tar.sha256`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 720.1 MiB |
+| v4.15.0 | `napcat-docker-v4.15.0-amd64.tar`<br>`napcat-docker-v4.15.0-amd64.tar.sha256`<br>`napcat-docker-v4.15.0-arm64.tar`<br>`napcat-docker-v4.15.0-arm64.tar.sha256`<br>`NapCat.Framework.zip`<br>`NapCat.Shell.Windows.Node.zip`<br>`NapCat.Shell.Windows.OneKey.zip`<br>`NapCat.Shell.zip` | 1249.1 MiB |
 | v4.8.120 | `NapCat.Shell.zip` | 19.7 MiB |
 | v4.8.104 | `NapCat.Framework.Windows.OneKey.zip` | 1.0 MiB |
 | v4.8.103 | `NapCat.Framework.Windows.OneKey.zip` | 1.0 MiB |
