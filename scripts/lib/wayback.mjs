@@ -67,17 +67,21 @@ export async function fetchWithRetry (url, { tries = 4, binary = false, timeout 
 /**
  * Circuit breaker. When the archive host itself is unreachable (connection
  * refused/timeout — as opposed to a busy 5xx), retrying every tag turns a
- * five-minute job into an hour of timeouts. After a few consecutive failures
- * further requests short-circuit — but only for a cooldown, because the archive
- * tends to come back mid-run and a permanent trip would silently blind the
- * rest of a long job.
+ * five-minute job into an hour of timeouts. So failures pause archive requests
+ * for a cooldown — and the job *waits out* the cooldown instead of skipping the
+ * remaining tags, because skipping would silently report "nothing archived" for
+ * everything after the outage. After a few such pauses the archive is taken to
+ * be down for the day and every request fails fast.
  */
 const BREAKER_THRESHOLD = Number(process.env.WAYBACK_BREAKER || 3);
 const BREAKER_COOLDOWN_MS = Number(process.env.WAYBACK_BREAKER_COOLDOWN || 5 * 60_000);
+const MAX_PAUSES = Number(process.env.WAYBACK_MAX_PAUSES || 4);
+const PAUSE_WAIT_CAP = Number(process.env.WAYBACK_PAUSE_CAP || 10 * 60_000);
 let consecutiveFailures = 0;
-let trippedUntil = 0;
+let pauseUntil = 0;
+let pauses = 0;
 
-export function waybackDown () { return Date.now() < trippedUntil; }
+export function waybackDown () { return pauses >= MAX_PAUSES; }
 
 function isHostFailure (err) {
   return err.status === 28 || /Failed to connect|Connection timed out|Could not resolve host/i.test(String(err.stderr || err.message || ''));
@@ -87,19 +91,32 @@ function noteFailure (err) {
   if (!isHostFailure(err)) return; // a busy archive is not an outage
   consecutiveFailures++;
   if (consecutiveFailures >= BREAKER_THRESHOLD) {
-    trippedUntil = Date.now() + BREAKER_COOLDOWN_MS;
     consecutiveFailures = 0;
-    logFn(`::warning::Wayback Machine unreachable (${err.message.split('\n')[0]}); pausing archive requests for ${Math.round(BREAKER_COOLDOWN_MS / 60_000)} min`);
+    pauses++;
+    pauseUntil = Date.now() + BREAKER_COOLDOWN_MS;
+    logFn(`::warning::Wayback Machine unreachable (${err.message.split('\n')[0]}); pausing archive requests for ${BREAKER_COOLDOWN_MS >= 60_000 ? `${Math.round(BREAKER_COOLDOWN_MS / 60_000)} min` : `${Math.round(BREAKER_COOLDOWN_MS / 1000)} s`} (${pauses}/${MAX_PAUSES})`);
   }
 }
 
 function noteSuccess () {
   consecutiveFailures = 0;
-  trippedUntil = 0;
+  pauseUntil = 0;
+}
+
+/** Wait out an archive outage instead of letting it corrupt the remaining work. */
+async function ensureWayback () {
+  while (Date.now() < pauseUntil) {
+    if (pauses >= MAX_PAUSES) return false;
+    const wait = Math.min(pauseUntil - Date.now(), PAUSE_WAIT_CAP);
+    logFn(`  waiting ${Math.round(wait / 1000)}s for the archive to come back`);
+    await sleep(wait);
+    pauseUntil = 0;
+  }
+  return pauses < MAX_PAUSES;
 }
 
 export async function cdx (target, { onlyOk = true, prefix = false, collapse = false, from = '', to = '' } = {}) {
-  if (waybackDown()) return [];
+  if (!await ensureWayback()) return [];
 
   const q = new URLSearchParams({
     url: target,

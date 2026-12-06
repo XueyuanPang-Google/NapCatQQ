@@ -40,7 +40,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   SOURCE_OWNER, SOURCE_REPO_ID, WAYBACK_DELAY,
-  cdx, epoch, fetchWithRetry, looksBinary, parseAssets, playback, sameName, setLogger,
+  cdx, epoch, fetchWithRetry, looksBinary, parseAssets, playback, sameName, setLogger, waybackDown,
 } from './lib/wayback.mjs';
 
 const GH_TOKEN = process.env.GH_TOKEN;
@@ -399,8 +399,12 @@ const ALLOWED_ASSET = /^(NapCat\.|napcat-|napcat\.)/i;
 
 async function restoreTag (tag, workDir) {
   const sha = git(['rev-list', '-n', '1', `refs/tags/${tag}`]);
+  if (waybackDown()) return { tag, status: 'skipped-archive-down' };
   const pages = await cdx(`https://github.com/${SOURCE_OWNER}/releases/tag/${tag}`);
   const extra = await cdx(`https://github.com/${SOURCE_OWNER}/releases/expanded_assets/${tag}`);
+
+  // the archive died mid-lookup: writing notes now would claim nothing was kept
+  if (waybackDown() && !pages.length && !extra.length) return { tag, status: 'skipped-archive-down' };
 
   if (!pages.length && !extra.length && ONLY_ARCHIVED) return { tag, status: 'skipped-unarchived' };
 
@@ -538,6 +542,11 @@ async function main () {
   let created = 0;
   for (const { tag } of tags) {
     if (created >= LIMIT) break;
+    if (waybackDown()) {
+      log('::warning::archive is down for this run; stopping instead of writing unverifiable notes');
+      results.push({ tag, status: 'skipped-archive-down' });
+      break;
+    }
     if (existing.has(tag) && !FORCE) { results.push({ tag, status: 'exists' }); continue; }
     if (existing.has(tag) && FORCE && !DRY_RUN) {
       await gh(['release', 'delete', tag, '--repo', REPO, '--yes']).catch(() => {});
