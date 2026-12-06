@@ -30,6 +30,9 @@
 2. `docker-image` 工作流：指定版本（或取最新），下载该版本 `NapCat.Shell.zip`，构建并推送
    `ghcr.io/<owner>/napcat-docker:<版本>` 与 `:latest`。
 
+已发布并验证：`ghcr.io/xueyuanpang-google/napcat-docker:v4.18.42`（amd64+arm64），
+CI 里回拉该镜像做过冒烟测试——`/opt/QQ/resources/app/loadNapCat.js` 存在、`/app/templates` 有 9 份模板。
+
 推出来的镜像按原始步骤构建，功能等同；**它不是原来的镜像本体**——原镜像本体只有 Release 里那几个 tar。
 
 ## 仍在 Registry 上的原版
