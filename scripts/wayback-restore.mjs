@@ -424,17 +424,21 @@ async function restoreTag (tag, workDir) {
   }
   const archivedAssets = assets.length;
 
+  // A community mirror that kept the same tag is evidence for that tag's files,
+  // including any the archived page never listed (docker images were attached
+  // late in several releases, after the snapshot was taken).
+  const mirror = await fallbackAssets(tag);
   if (!assets.length) {
-    assets = await fallbackAssets(tag);
+    assets = mirror;
   } else {
-    // Wayback may hold the name and checksum but not the bytes; ask the forks
-    const missing = assets.filter(a => !a.url);
-    if (missing.length) {
-      const fb = await fallbackAssets(tag);
-      for (const name of missing.map(a => a.name)) {
-        const hit = fb.find(f => sameName(f.name, name));
-        if (hit) Object.assign(assets.find(a => a.name === name), { url: hit.url, source: hit.source });
-      }
+    for (const m of mirror) {
+      if (assets.some(a => sameName(a.name, m.name))) continue;
+      assets.push({ ...m });
+    }
+    // Wayback may hold the name and checksum but not the bytes; use the mirror copy
+    for (const asset of assets.filter(a => !a.url)) {
+      const hit = mirror.find(f => sameName(f.name, asset.name));
+      if (hit) Object.assign(asset, { url: hit.url, source: hit.source, size: asset.size || hit.size });
     }
   }
 
