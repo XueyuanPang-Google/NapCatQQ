@@ -66,31 +66,40 @@ export async function fetchWithRetry (url, { tries = 4, binary = false, timeout 
 
 /**
  * Circuit breaker. When the archive host itself is unreachable (connection
- * refused/timeout — as opposed to a slow 5xx), retrying every tag turns a
+ * refused/timeout — as opposed to a busy 5xx), retrying every tag turns a
  * five-minute job into an hour of timeouts. After a few consecutive failures
- * further requests short-circuit until something answers again.
+ * further requests short-circuit — but only for a cooldown, because the archive
+ * tends to come back mid-run and a permanent trip would silently blind the
+ * rest of a long job.
  */
 const BREAKER_THRESHOLD = Number(process.env.WAYBACK_BREAKER || 3);
+const BREAKER_COOLDOWN_MS = Number(process.env.WAYBACK_BREAKER_COOLDOWN || 5 * 60_000);
 let consecutiveFailures = 0;
-let tripped = false;
+let trippedUntil = 0;
 
-export function waybackDown () { return tripped; }
+export function waybackDown () { return Date.now() < trippedUntil; }
+
+function isHostFailure (err) {
+  return err.status === 28 || /Failed to connect|Connection timed out|Could not resolve host/i.test(String(err.stderr || err.message || ''));
+}
 
 function noteFailure (err) {
+  if (!isHostFailure(err)) return; // a busy archive is not an outage
   consecutiveFailures++;
-  if (!tripped && consecutiveFailures >= BREAKER_THRESHOLD) {
-    tripped = true;
-    logFn(`::warning::Wayback Machine unreachable (${err.message.split('\n')[0]}); skipping further archive requests`);
+  if (consecutiveFailures >= BREAKER_THRESHOLD) {
+    trippedUntil = Date.now() + BREAKER_COOLDOWN_MS;
+    consecutiveFailures = 0;
+    logFn(`::warning::Wayback Machine unreachable (${err.message.split('\n')[0]}); pausing archive requests for ${Math.round(BREAKER_COOLDOWN_MS / 60_000)} min`);
   }
 }
 
 function noteSuccess () {
   consecutiveFailures = 0;
-  tripped = false;
+  trippedUntil = 0;
 }
 
 export async function cdx (target, { onlyOk = true, prefix = false, collapse = false, from = '', to = '' } = {}) {
-  if (tripped) return [];
+  if (waybackDown()) return [];
 
   const q = new URLSearchParams({
     url: target,
