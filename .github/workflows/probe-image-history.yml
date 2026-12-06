@@ -1,0 +1,40 @@
+name: probe-image-history
+
+# Temporary diagnostic: read the OCI image config out of a restored image tar to
+# recover the build steps of the deleted base image.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download the image tarball
+        run: |
+          curl -sSL -o image.tar \
+            "https://github.com/${{ github.repository }}/releases/download/v4.18.42/napcat-docker-v4.18.42-amd64.tar"
+          ls -lh image.tar
+
+      - name: Extract the image config
+        run: |
+          set -euo pipefail
+          tar -xf image.tar manifest.json
+          cat manifest.json | head -c 400
+          config=$(python3 -c "import json;print(json.load(open('manifest.json'))[0]['Config'])")
+          echo "config blob: $config"
+          tar -xOf image.tar "$config" > config.json
+          wc -c config.json
+
+      - name: Print layer history
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          cfg = json.load(open('config.json'))
+          print('architecture:', cfg.get('architecture'), cfg.get('os'))
+          for i, h in enumerate(cfg.get('history', [])):
+              print(f"--- {i} empty={bool(h.get('empty_layer'))}")
+              print(h.get('created_by', '')[:4000])
+          PY
