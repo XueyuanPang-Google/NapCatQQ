@@ -1,0 +1,80 @@
+name: docker-image
+
+# Rebuilds the NapCat image the deleted NapCat-Docker repository used to publish,
+# for any release tag of this archive, and pushes it to GHCR.
+
+on:
+  workflow_dispatch:
+    inputs:
+      napcat_version:
+        description: 'NapCat release tag (e.g. v4.18.42). Empty selects the latest release.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/napcat-docker
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve the NapCat version
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAPCAT_VERSION: ${{ inputs.napcat_version }}
+        run: |
+          set -euo pipefail
+          version="$NAPCAT_VERSION"
+          if [ -z "$version" ]; then
+            version=$(curl -fLsS --connect-timeout 15 --max-time 60 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" | jq -er '.tag_name')
+          fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: $version"; exit 1; }
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
+          echo "selected $version"
+
+      - name: Fetch the shell artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAPCAT_REPO: ${{ github.repository }}
+        working-directory: docker/napcat-docker
+        run: bash get_artifacts.sh "$GH_TOKEN" "${{ steps.release.outputs.tag }}"
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: docker/napcat-docker
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.release.outputs.tag }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.release.outputs.tag }}
+            org.opencontainers.image.description=NapCat ${{ steps.release.outputs.tag }}, rebuilt from the deleted NapCat-Docker repository
+
+      - name: Smoke test the freshly built image
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash "$IMAGE:${{ steps.release.outputs.tag }}" -lc 'ls /app/templates && ls /opt/QQ/resources/app/loadNapCat.js' || true

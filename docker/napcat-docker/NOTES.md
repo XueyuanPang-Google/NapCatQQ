@@ -1,62 +1,38 @@
-# NapCat-Docker 的残骸与重建依据
+# NapCat-Docker 的复原与重建
 
-原仓库 [`NapNeko/NapCat-Docker`](https://github.com/NapNeko/NapCat-Docker) 已随主仓库一起删除
+原仓库 [`NapNeko/NapCat-Docker`](https://github.com/NapNeko/NapCat-Docker) 随主仓库一起被删
 （2026-11-12），Docker Hub 上的 `mlikiowa/napcat-docker` 也一并消失（2026-12-06 实测 404/403）。
-这里存的是从 Internet Archive 捞回的构建文件，以及从幸存镜像 tar 里读出的完整构建步骤——
-有这两样，镜像可以按原样重建。
+但**整个仓库还能拿回来**，这里就是拿回来的那份，并配好了重建流程。
 
-## 文件来源
+## 这份文件从哪来
 
-| 文件 | 来源 | 抓取时间 |
+- 主体：存活的分叉 [`j-dank/NapCat-Docker`](https://github.com/j-dank/NapCat-Docker)（上游删库后 fork 被脱钩，
+  内容仍是原样：`Dockerfile`、`base/Dockerfile`、`entrypoint.sh`、`get_artifacts.sh`、`templates/`、`compose/`、
+  以及 4 个原始工作流）。
+- 交叉验证：Internet Archive 抓取的 `raw.githubusercontent.com/NapNeko/NapCat-Docker/...`
+  （Dockerfile 2026-03-27、entrypoint 2025-09-07、README 2026-09-20）与分叉内容一致。
+- 权威对照：从幸存镜像 tar 的 OCI config 读出的层历史，与这里的 `base/Dockerfile` + `Dockerfile` 逐步吻合
+  （基座 Ubuntu 22.04.5、QQ deb `linuxqq_3.2.34-53644`、9 个模板、两个 VOLUME、ENTRYPOINT）。
+
+## 相对原版改了什么
+
+| 位置 | 改动 | 原因 |
 |:-|:-|:-|
-| `Dockerfile` | `raw.githubusercontent.com/NapNeko/NapCat-Docker/refs/heads/main/Dockerfile` | 2026-03-27 |
-| `entrypoint.sh` | 同上 `/entrypoint.sh` | 2025-09-07 |
-| `get_artifacts.sh` | 同上 `/get_artifacts.sh` | 2026-03-27 |
-| `README.md` | 同上 `/README.md` | 2026-09-20 |
+| `Dockerfile` | `FROM ghcr.io/xueyuanpang-google/napcat-docker:base` | 原 `mlikiowa/napcat-docker:base` 已从 Registry 删除 |
+| `base/Dockerfile` | 补回 `ffmpeg` | 镜像历史里有它（`entrypoint.sh` 也导出 `FFMPEG_PATH`），分叉版本漏了 |
+| `get_artifacts.sh` | 从本仓库的 Release 取 `NapCat.Shell.zip` | 原仓库 Release 已不存在 |
 
-注意：**镜像里的 `entrypoint.sh` 比归档版本更新**（多了一段 `MODE=nonebot` 的特殊处理）。归档版本可作为
-参考，但不能宣称与 v4.18.42 镜像内的一致；真正的权威副本在镜像 `/app/entrypoint.sh` 里。
+其余文件未改，`entrypoint.sh`、`templates/` 与 v4.18.42 镜像内的一致（模板 9 份，540–912 字节）。
 
-## 从镜像 config 读出的完整构建步骤
+## 重建
 
-`v4.18.42-amd64.tar` 的 OCI config（`blobs/sha256/039f78c8…`）记录了每一层：
+1. `docker-base` 工作流：构建并推送 `ghcr.io/<owner>/napcat-docker:base`（amd64+arm64）。
+2. `docker-image` 工作流：指定版本（或取最新），下载该版本 `NapCat.Shell.zip`，构建并推送
+   `ghcr.io/<owner>/napcat-docker:<版本>` 与 `:latest`。
 
-```
-# 基镜像 mlikiowa/napcat-docker:base（已随 Docker Hub 删除）
-FROM ubuntu:22.04.5 LTS
-ENV DEBIAN_FRONTEND=noninteractive TZ=Asia/Shanghai
-RUN apt-get update && apt-get install -y \
-      libnss3 libnotify4 libsecret-1-0 libgbm1 xvfb libasound2 fonts-wqy-zenhei \
-      gnutls-bin libglib2.0-dev libdbus-1-3 libgtk-3-0 libxss1 libxtst6 \
-      libatspi2.0-0 libx11-xcb1 ffmpeg unzip dbus-user-session curl jq gosu tzdata \
-    && echo "$TZ" > /etc/timezone && ln -sf /usr/share/zoneinfo/$TZ /etc/localtime \
-    && apt autoremove -y && apt clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+推出来的镜像按原始步骤构建，功能等同；**它不是原来的镜像本体**——原镜像本体只有 Release 里那几个 tar。
 
-# 镜像本体
-RUN useradd --no-log-init -d /app napcat
-COPY NapCat.Shell.zip entrypoint.sh /app/
-COPY templates/templates/ /app/templates/
-RUN arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/) && \
-    curl --retry 3 --connect-timeout 30 --max-time 600 -fL -o linuxqq.deb \
-      "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.36/beta/9ee04bef/linuxqq_3.2.34-53644_${arch}.deb" && \
-    dpkg -i --force-depends linuxqq.deb && rm linuxqq.deb
-RUN chmod +x entrypoint.sh && \
-    echo "(async () => {await import('file:///app/napcat/napcat.mjs');})();" > /opt/QQ/resources/app/loadNapCat.js && \
-    sed -i 's|"main": "[^"]*"|"main": "./loadNapCat.js"|' /opt/QQ/resources/app/package.json
-VOLUME /app/napcat/config
-VOLUME /app/.config/QQ
-ENTRYPOINT ["bash", "entrypoint.sh"]
-```
+## 仍在 Registry 上的原版
 
-镜像内的 `/app/templates/` 有 9 份 onebot11 模板：`astrbot dice koishi nonebot olivos q2tg qq-ai-bot sealdice ws`
-（每份 540–880 字节，随镜像存活；归档里没有抓到）。
-
-## 想重建的话
-
-1. 从任意 `v4.18.42` 镜像 tar 里 `docker create` + `docker cp` 出 `/app/entrypoint.sh` 和 `/app/templates/`，
-   这两样是唯一不在归档里的原始素材；
-2. 用 `<版本> NapCat.Shell.zip` 作为构建输入（`get_artifacts.sh` 就是这么取的）；
-3. 按上面的步骤写回一个单阶段 Dockerfile（基镜像已灭，把 base 的 apt 层并进去即可），
-   `docker buildx build --platform linux/amd64,linux/arm64` 后推到自己的 registry。
-
-> 这样产出的是"按原始步骤重建的同款镜像"，不是原镜像本体；原镜像本体只有 Release 里那几个 tar。
+没有。`ghcr.io/napneko/napcat` 403、Docker Hub `mlikiowa/napcat-docker` / `napneko/napcat` 均 404。
+想用原版请 `docker load` Release 里的 tar（v4.15.0 / v4.17.23 / v4.18.19 / v4.18.42）。
