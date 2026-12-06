@@ -32,7 +32,7 @@ export async function fetchWithRetry (url, { tries = 4, binary = false, timeout 
     const file = join(tmpdir(), `napcat-fetch-${process.pid}-${Date.now()}-${i}`);
     try {
       const meta = execFileSync('curl', [
-        '-sS', '-L', '--compressed', '--max-time', String(timeout),
+        '-sS', '-L', '--compressed', '--connect-timeout', '15', '--max-time', String(timeout),
         '-o', file, '-w', '%{http_code} %{content_type}',
         url,
       ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -50,6 +50,12 @@ export async function fetchWithRetry (url, { tries = 4, binary = false, timeout 
     } catch (err) {
       rmSync(file, { force: true });
       lastErr = err;
+      // a refused/timed-out connection means the host is down, not busy: do not
+      // burn the whole retry budget before the caller can notice
+      if (err.status === 28 || /Failed to connect|Connection timed out/i.test(String(err.stderr || ''))) {
+        logFn(`  connection to ${new URL(url).host} failed: ${lastErr.message.split('\n')[0]}`);
+        throw lastErr;
+      }
     }
     const backoff = Math.min(4000 * 2 ** i, 30000) + Math.floor(Math.random() * 2000);
     logFn(`  retry ${i + 1}/${tries} in ${backoff}ms (${lastErr.message})`);
@@ -58,7 +64,34 @@ export async function fetchWithRetry (url, { tries = 4, binary = false, timeout 
   throw lastErr;
 }
 
+/**
+ * Circuit breaker. When the archive host itself is unreachable (connection
+ * refused/timeout — as opposed to a slow 5xx), retrying every tag turns a
+ * five-minute job into an hour of timeouts. After a few consecutive failures
+ * further requests short-circuit until something answers again.
+ */
+const BREAKER_THRESHOLD = Number(process.env.WAYBACK_BREAKER || 3);
+let consecutiveFailures = 0;
+let tripped = false;
+
+export function waybackDown () { return tripped; }
+
+function noteFailure (err) {
+  consecutiveFailures++;
+  if (!tripped && consecutiveFailures >= BREAKER_THRESHOLD) {
+    tripped = true;
+    logFn(`::warning::Wayback Machine unreachable (${err.message.split('\n')[0]}); skipping further archive requests`);
+  }
+}
+
+function noteSuccess () {
+  consecutiveFailures = 0;
+  tripped = false;
+}
+
 export async function cdx (target, { onlyOk = true, prefix = false, collapse = false, from = '', to = '' } = {}) {
+  if (tripped) return [];
+
   const q = new URLSearchParams({
     url: target,
     output: 'json',
@@ -74,10 +107,15 @@ export async function cdx (target, { onlyOk = true, prefix = false, collapse = f
   }
   if (collapse) q.set('collapse', 'urlkey');
 
-  const res = await fetchWithRetry(`${WAYBACK}/cdx/search/cdx?${q}`).catch(err => {
+  let res;
+  try {
+    res = await fetchWithRetry(`${WAYBACK}/cdx/search/cdx?${q}`);
+    noteSuccess();
+  } catch (err) {
+    noteFailure(err);
     logFn(`::warning::cdx ${target} failed: ${err.message.split('\n')[0]}`);
-    return { status: 0, body: '' };
-  });
+    res = { status: 0, body: '' };
+  }
   await sleep(WAYBACK_DELAY);
   if (res.status !== 200) return [];
   try {

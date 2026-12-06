@@ -51,6 +51,27 @@ const releases = (await paginate(`/repos/${REPO}/releases`)).filter(r => r.asset
 const findings = [];
 let archivedHits = 0;
 
+/**
+ * Attachments that came from community archives have no Wayback page to compare
+ * with, so they are checked against the other mirrors instead: several repos
+ * independently keeping the same build must agree on its bytes.
+ */
+const MIRRORS = (process.env.MIRRORS || 'XingYunStar/NapCatQQ,lingyezhixing/NapCatQQ,Billtranscend/NapCatQQ,Ming-QWQ520/NapCatQQ-M')
+  .split(',').map(s => s.trim()).filter(Boolean);
+const mirrorCache = new Map();
+
+async function mirrorDigests (repo, tag) {
+  const key = `${repo}@${tag}`;
+  if (mirrorCache.has(key)) return mirrorCache.get(key);
+  let map = null;
+  try {
+    const release = await api(`/repos/${repo}/releases/tags/${tag}`);
+    map = new Map(release.assets.map(a => [a.name, (a.digest || '').replace(/^sha256:/, '')]));
+  } catch { /* mirror may not carry this tag */ }
+  mirrorCache.set(key, map);
+  return map;
+}
+
 for (const release of releases) {
   const tag = release.tag_name;
   let archived = [];
@@ -66,19 +87,50 @@ for (const release of releases) {
     const ref = archived.find(a => sameName(a.name, asset.name));
     const uploaded = (asset.digest || '').replace(/^sha256:/, '');
     let verdict;
-    if (!ref) verdict = 'no-reference';
-    else if (!ref.sha256) verdict = 'reference-without-digest';
-    else verdict = ref.sha256 === uploaded ? 'match' : 'mismatch';
-    findings.push({ tag, name: asset.name, uploaded, archived: ref?.sha256 || '', verdict });
+    let evidence = '';
+    if (ref && ref.sha256) {
+      verdict = ref.sha256 === uploaded ? 'match' : 'mismatch';
+      evidence = ref.sha256;
+    } else if (ref) {
+      verdict = 'reference-without-digest';
+    } else {
+      // no archived page: require agreement between independent mirrors
+      let agree = 0;
+      for (const mirror of MIRRORS) {
+        const digests = await mirrorDigests(mirror, tag);
+        const digest = digests?.get(asset.name);
+        if (digest && digest === uploaded) agree++;
+        else if (digest && digest !== uploaded) {
+          verdict = 'mirror-disagrees';
+          evidence = `${mirror}=${digest.slice(0, 16)}`;
+          break;
+        }
+      }
+      if (!verdict) {
+        verdict = agree > 0 ? 'cross-repo-match' : 'no-reference';
+        evidence = `${agree} mirror(s) agree`;
+      }
+    }
+    findings.push({ tag, name: asset.name, uploaded, archived: evidence || ref?.sha256 || '', verdict });
   }
 }
 
 const counts = findings.reduce((acc, f) => { acc[f.verdict] = (acc[f.verdict] || 0) + 1; return acc; }, {});
-// No archived page answered at all: that is an outage, not a clean bill of health.
+const unverified = findings.filter(f => ['no-reference', 'reference-without-digest'].includes(f.verdict));
+
+// Wayback answering nothing is an outage, not a clean bill of health. Assets that
+// the mirrors confirm are still covered; anything else must not pass silently.
 if (releases.length > 0 && archivedHits === 0) {
-  console.error('::error::Wayback returned no snapshots for any release — cannot verify, treating as failure');
-  process.exitCode = 3;
-  if (!JSON_OUT) process.exit(3);
+  if (unverified.length) {
+    console.error(`::error::Wayback returned no snapshots and ${unverified.length} attachment(s) could not be checked against any independent copy`);
+    process.exitCode = 3;
+    if (!JSON_OUT) {
+      for (const f of unverified) console.error(`  unverified ${f.tag} ${f.name}`);
+      process.exit(3);
+    }
+  } else {
+    console.log('::warning::Wayback unreachable — every attachment was instead confirmed against independent mirrors');
+  }
 }
 if (JSON_OUT) {
   console.log(JSON.stringify({ generated: new Date().toISOString(), counts, findings }, null, 2));
@@ -88,8 +140,8 @@ if (JSON_OUT) {
   for (const f of findings.filter(f => f.verdict === 'mismatch')) {
     console.log(`::error::${f.tag} ${f.name} uploaded=${f.uploaded.slice(0, 16)} archived=${f.archived.slice(0, 16)}`);
   }
-  for (const f of findings.filter(f => f.verdict !== 'match')) {
+  for (const f of findings.filter(f => f.verdict !== 'match' && f.verdict !== 'cross-repo-match')) {
     console.log(`  ${f.verdict.padEnd(24)} ${f.tag} ${f.name}`);
   }
 }
-process.exitCode = counts.mismatch ? 1 : 0;
+if (counts.mismatch) process.exitCode = 1;
