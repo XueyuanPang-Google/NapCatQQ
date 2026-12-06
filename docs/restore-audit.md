@@ -1,6 +1,6 @@
 # Release restoration audit
 
-- generated: 2026-12-05T15:05:31.079Z
+- generated: 2026-12-06T09:15:11.245Z
 - tags: 760
 - releases: 760
 - tags without a release: 0
