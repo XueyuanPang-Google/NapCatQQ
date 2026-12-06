@@ -15,16 +15,37 @@ _Modern protocol-side framework implemented based on NTQQ._
 >
 > 原仓库 [NapNeko/NapCatQQ](https://github.com/NapNeko/NapCatQQ) 已于 2026-11 停止维护：代码、分支、标签与全部 Release 被一并清空，只剩一句「到这里告一段落」。
 >
-> 本仓库是社区复活存档：从 GitCode 镜像恢复了完整 git 历史与 760 个 tag，并逐条从 Wayback Machine 与社区存档重建 Release 产物。760 个版本已全部重建，其中 8 个版本、21 个安装包（约 2.2 GiB）找回了本体并逐个比对 SHA-256，其余版本保留产物清单与原始哈希、标注「附件已丢失」。恢复方法与来源见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
+> 本仓库是社区复活存档：从 GitCode 镜像恢复了完整 git 历史与 761 个 tag，并逐条从 Wayback Machine 与社区存档重建 Release 产物。761 个版本已全部重建，其中 9 个版本、36 个文件（约 4.6 GiB，含 Docker 镜像 tar）找回了本体并逐个比对 SHA-256，其余版本保留产物清单与原始哈希、标注「附件已丢失」。恢复方法与来源见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
 >
 > 本项目版权归原作者所有，本仓库只做存档与可用性修复。
 
 ## 状态 / Status
 
-- **源码**：完整 git 历史、44 个分支、760 个 tag，提交哈希与原仓库一致；`main` 上 `Build NapCat Artifacts` 可正常构建出 `NapCat.Shell` 与 `NapCat.Framework`。
-- **Release**：760 个版本全部重建；8 个版本带回 21 个安装包（约 2.2 GiB），其余保留原始产物清单与 SHA-256，附件标注「已丢失」。
+- **源码**：完整 git 历史、44 个分支、761 个 tag，提交哈希与原仓库一致；`main` 上 `Build NapCat Artifacts` 可正常构建出 `NapCat.Shell` 与 `NapCat.Framework`。
+- **Release**：761 个版本全部重建；9 个版本带回 36 个文件（约 4.6 GiB，含 Docker 镜像），其余保留原始产物清单与 SHA-256，附件标注「已丢失」。
 - **文档**：README 的死链、错引号、错编号已修，文档改指仍可访问的镜面；恢复细节见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
 - **校验**：`verify-attachments` 每周核对附件哈希，附件与原件或独立镜像不一致会让 CI 失败。
+
+## Docker 镜像（存档）
+
+官方的 `ghcr.io/napneko/napcat` 是另外两个仓库（`NapNeko/NapCat-Docker`、`NapNeko/NapCat-Framework-Docker`）构建推送的，上游清空时一起没了：Registry 已 403，Docker Hub 上也没有副本。好在发版时镜像被导出成 `napcat-docker-<版本>-<架构>.tar` 放进了 Release，本仓库把能找到的全部收回：
+
+| 版本 | amd64 | arm64 |
+|:-|:-|:-|
+| v4.18.42 | ✅ | ✅ |
+| v4.18.19 | ✅ | ✅ |
+| v4.17.23 | ✅（fallback v4.17.22） | — |
+| v4.15.0 | ✅ | ✅ |
+
+每个 `.tar` 旁边都附了原发布里的 `.sha256`，导入前先核对，再 `docker load`：
+
+```bash
+sha256sum -c napcat-docker-v4.18.42-amd64.tar.sha256   # 校验
+docker load -i napcat-docker-v4.18.42-amd64.tar        # 导入
+docker images | grep -i napcat                         # 看镜像名
+```
+
+镜像里已带好运行环境，启动方式与原版一致（挂载 `./napcat/config`、映射 WebUI 与 OneBot 端口即可）。没被任何存档保留下来的版本（绝大多数）**没有**镜像可用——Registry 里的旧 tag 已经跟着仓库一起被删了。
 
 ## New Framework?
 
