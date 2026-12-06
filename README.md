@@ -19,6 +19,13 @@ _Modern protocol-side framework implemented based on NTQQ._
 >
 > 本项目版权归原作者所有，本仓库只做存档与可用性修复。
 
+## 状态 / Status
+
+- **源码**：完整 git 历史、44 个分支、760 个 tag，提交哈希与原仓库一致；`main` 上 `Build NapCat Artifacts` 可正常构建出 `NapCat.Shell` 与 `NapCat.Framework`。
+- **Release**：760 个版本全部重建；8 个版本带回 21 个安装包（约 2.2 GiB），其余保留原始产物清单与 SHA-256，附件标注「已丢失」。
+- **文档**：README 的死链、错引号、错编号已修，文档改指仍可访问的镜面；恢复细节见 [docs/RELEASES-RESTORE.md](./docs/RELEASES-RESTORE.md)。
+- **校验**：`verify-attachments` 每周核对附件哈希，附件与原件或独立镜像不一致会让 CI 失败。
+
 ## New Framework?
 
 可以试试更新更好用的 [SnowLuma](https://github.com/SnowLuma/SnowLuma) 作为 NapCat GUI 替代品。
