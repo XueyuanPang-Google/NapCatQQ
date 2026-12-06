@@ -87,6 +87,23 @@ jobs:
           WAYBACK_DELAY: '800'
         run: node scripts/wayback-restore.mjs
 
+      - name: Keep the newest tag marked as latest
+        # GitHub marks whichever release was *created* last as "Latest", which a
+        # FORCE re-run of an old tag can silently change.
+        if: always() && inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.NAPCAT_TOKEN }}
+        run: |
+          newest=$(git tag --sort=-v:refname | head -1)
+          current=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name || true)
+          if [ "$newest" = "$current" ]; then
+            echo "latest is already $newest"
+            exit 0
+          fi
+          echo "latest pointed at $current, restoring $newest"
+          id=$(gh api "repos/${{ github.repository }}/releases/tags/$newest" --jq .id)
+          gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -f make_latest=true --jq .tag_name
+
       - name: Upload run report
         if: always()
         uses: actions/upload-artifact@v4
