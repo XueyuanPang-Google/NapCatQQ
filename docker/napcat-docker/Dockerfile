@@ -7,11 +7,8 @@ WORKDIR /app
 COPY NapCat.Shell.zip entrypoint.sh /app/
 COPY templates/templates/ /app/templates/
 
-RUN arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/) && \
-    curl --retry 3 --connect-timeout 30 --max-time 600 -fL -o linuxqq.deb \
-        "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.36/beta/9ee04bef/linuxqq_3.2.34-53644_${arch}.deb" && \
-    dpkg -i --force-depends linuxqq.deb && rm linuxqq.deb
-
+# Linux QQ now comes from the base image (see base/Dockerfile): the Tencent .deb
+# URL the original Dockerfile used is dead, so only the loader patch is left.
 RUN chmod +x entrypoint.sh && \
     echo "(async () => {await import('file:///app/napcat/napcat.mjs');})();" > /opt/QQ/resources/app/loadNapCat.js && \
     sed -i 's|"main": "[^"]*"|"main": "./loadNapCat.js"|' /opt/QQ/resources/app/package.json
@@ -20,4 +17,3 @@ VOLUME /app/napcat/config
 VOLUME /app/.config/QQ
 
 ENTRYPOINT ["bash", "entrypoint.sh"]
-

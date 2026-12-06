@@ -28,3 +28,7 @@ wayback-restore-result.json
 # scratch
 readme_rendered.html
 ea.html
+
+# docker build inputs recovered at build time
+docker/napcat-docker/base/QQ-*/
+docker/napcat-docker/NapCat.Shell.zip

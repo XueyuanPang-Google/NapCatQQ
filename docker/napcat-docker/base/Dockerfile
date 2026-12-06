@@ -1,10 +1,10 @@
 FROM ubuntu:22.04
 
-# 设置环境变量
+# Same packages as the deleted mlikiowa/napcat-docker:base, read back from the
+# layer history of the surviving v4.18.42 image tarball.
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Shanghai
 
-# 安装必要的软件包
 RUN apt-get update && apt-get install -y \
     libnss3 \
     libnotify4 \
@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y \
     jq \
     gosu \
     tzdata && \
-    echo "${TZ}" > /etc/timezone && \ 
+    echo "${TZ}" > /etc/timezone && \
     ln -sf /usr/share/zoneinfo/${TZ} /etc/localtime && \
     apt autoremove -y && \
     apt clean && \
@@ -36,3 +36,10 @@ RUN apt-get update && apt-get install -y \
     /var/lib/apt/lists/* \
     /tmp/* \
     /var/tmp/*
+
+# Linux QQ used to be installed from a Tencent .deb; every download URL in the
+# original Dockerfile now 404s, so the runtime is taken out of the archived
+# image tarball instead (identical build, and immune to CDN rotation).
+ARG TARGETARCH
+COPY QQ-${TARGETARCH}/ /opt/QQ/
+RUN chmod +x /opt/QQ/qq && ln -sf /opt/QQ/qq /usr/bin/qq
