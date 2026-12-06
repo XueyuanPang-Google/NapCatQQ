@@ -61,15 +61,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Work out the tags
+        id: tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # :latest may only ever point at the newest release — building an older
+          # tag for a repair must not move it backwards
+          newest=$(curl -fLsS --connect-timeout 15 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" | jq -er '.tag_name')
+          tags="${IMAGE}:${VERSION}"
+          if [ "$newest" = "$VERSION" ]; then tags="${tags},${IMAGE}:latest"; fi
+          echo "list=$tags" >> "$GITHUB_OUTPUT"
+          echo "tagging as $tags"
+
       - name: Build and push the image
         uses: docker/build-push-action@v6
         with:
           context: docker/napcat-docker
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.release.outputs.tag }}
-            ${{ env.IMAGE }}:latest
+          tags: ${{ steps.tags.outputs.list }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.release.outputs.tag }}
